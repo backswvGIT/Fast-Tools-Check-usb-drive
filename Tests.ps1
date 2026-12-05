@@ -3,7 +3,7 @@ $tokens = $null
 $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'Worker.ps1'), [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors | Out-String) }
-foreach ($name in @('Test-Points', 'Find-SampledBlocks', 'Test-FullRange')) {
+foreach ($name in @('Test-Points', 'Find-SampledBlocks')) {
     $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
     if (-not $definition) { throw "Missing function $name" }
     Invoke-Expression $definition.Extent.Text
@@ -36,13 +36,6 @@ $alias.FailAnchor = $true
 $caught = $false
 try { $null = Find-SampledBlocks $alias 255 } catch { $caught = $true }
 if (-not $caught) { throw 'Failed anchor should stop the search.' }
-$hole = New-Object FakeVolume 256
-$hole.BadBlock = 7
-$caught = $false
-try { Test-FullRange $hole 32 } catch { $caught = $true }
-if (-not $caught) { throw 'Full verification should reject an unsampled bad block.' }
-Test-FullRange $full 32
-
 $directory = Join-Path ([System.IO.Path]::GetTempPath()) ('usb-check-test-' + [guid]::NewGuid().ToString('N'))
 [void][System.IO.Directory]::CreateDirectory($directory)
 try {
@@ -61,6 +54,15 @@ try {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $harness -RequestPath $request -LogPath $log -FailAnchor
     if ($LASTEXITCODE -eq 0 -or (Get-Content -LiteralPath $log -Raw) -notmatch 'ERROR:') {
         throw 'Simulated worker failure was not reported.'
+    }
+    Remove-Item -LiteralPath $log
+    @{
+        Letter = 'Z'; Mode = 'resize'; FileSystem = 'FAT32'; DiskNumber = 7
+        UniqueId = 'fake'; DiskSize = 65MB; Offset = 1MB; PartitionSize = 64MB
+    } | ConvertTo-Json | Set-Content -LiteralPath $request -Encoding UTF8
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $harness -RequestPath $request -LogPath $log
+    if ($LASTEXITCODE -eq 0 -or (Get-Content -LiteralPath $log -Raw) -notmatch 'SIMULATED_FORMAT_REACHED') {
+        throw 'Resize did not reach formatting after only three sample writes and reads.'
     }
 } finally {
     [System.IO.File]::Delete($request)

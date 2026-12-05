@@ -53,7 +53,7 @@ $modeBox.Location = New-Object System.Drawing.Point(130, 119)
 $modeBox.Size = New-Object System.Drawing.Size(555, 25)
 $modeBox.DropDownStyle = 'DropDownList'
 [void]$modeBox.Items.Add('ตรวจเร็วอย่างเดียว (ลบข้อมูล ผลเป็นค่าประมาณ)')
-[void]$modeBox.Items.Add('ตรวจเต็ม ปรับขนาด และฟอร์แมต (ใช้เวลานาน)')
+[void]$modeBox.Items.Add('ตรวจเร็ว ปรับขนาดโดยประมาณ และฟอร์แมต')
 $modeBox.SelectedIndex = 0
 $form.Controls.Add($modeBox)
 

@@ -14,15 +14,16 @@ prove the advertised capacity is real**. The search assumes a contiguous
 working region and cannot establish the true physical capacity of every card.
 Aliasing, intermittent errors and defects in unsampled areas are possible.
 
-The resize-and-format operation additionally writes and reads the entire
-proposed region before changing the partition. This can take hours. A successful
-test still cannot guarantee future reliability. Replace suspicious devices and
-never rely on them for important data. The reported disk capacity may remain
-unchanged because partitioning does not reprogram the controller.
+Both operations use quick sampling only. Resize-and-format creates a partition
+based on the **estimated** sampled boundary without verifying the entire
+partition. Data written later to untested regions may be lost, even if the
+test passes. Replace suspicious devices and never rely on them for important
+data. The reported disk capacity may remain unchanged because partitioning does
+not reprogram the controller.
 
 Only USB disks with one mounted partition are offered. System and boot disks
 are excluded. Formatting recreates the partition table, removes all existing
-partitions, and creates one partition inside the tested range. FAT32 formatting
+partitions, and creates one partition inside the estimated range. FAT32 formatting
 uses the Windows formatter and is limited to 32 GiB; choose exFAT for larger
 partitions. FAT32 files cannot exceed 4 GiB.
 

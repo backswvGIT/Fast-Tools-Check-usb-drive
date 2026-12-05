@@ -63,20 +63,6 @@ function Find-SampledBlocks($raw, [long]$lastBlock) {
     return $low + 1
 }
 
-function Test-FullRange($raw, [long]$blocks) {
-    for ($i = 0L; $i -lt $blocks; $i++) {
-        $raw.Write($i, [int]($i % 2147480000))
-        if (($i + 1) % 256 -eq 0) { Log ("Written {0}/{1} MiB" -f ($i + 1), $blocks) }
-    }
-    $raw.Flush()
-    for ($i = 0L; $i -lt $blocks; $i++) {
-        if (-not $raw.Matches($i, [int]($i % 2147480000))) {
-            throw ("Full verification failed at {0} MiB. No partition changes made." -f $i)
-        }
-        if (($i + 1) % 256 -eq 0) { Log ("Verified {0}/{1} MiB" -f ($i + 1), $blocks) }
-    }
-}
-
 try {
     $request = Get-Content -LiteralPath $RequestPath -Raw | ConvertFrom-Json
     if ($request.Letter -notmatch '^[A-Z]$' -or $request.Mode -notin @('check', 'resize') -or
@@ -97,13 +83,11 @@ try {
             $newOffset = $alignmentMiB * 1MB
             $overhead = [long][Math]::Ceiling(($newOffset - $partition.Offset) / 1MB)
             $newSize = $blocks - $overhead - 1
-            if ($newSize -lt 40) { throw 'Verified range would be too small to format safely.' }
+            if ($newSize -lt 40) { throw 'Estimated range would be too small to format safely.' }
             if ($request.FileSystem -eq 'FAT32' -and $newSize -ge 32768) {
                 throw 'Windows FAT32 formatting is limited to 32 GiB. Choose exFAT or NTFS.'
             }
-            Log ("Full verification: writing and reading {0} MiB. This may take hours." -f $blocks)
-            Test-FullRange $raw $blocks
-            Log 'Full range matched. Preparing to recreate the partition.'
+            Log ("Preparing to resize to {0} MiB based on sampling only; unsampled space is not verified." -f $newSize)
         }
     } finally {
         $raw.Dispose()
@@ -123,7 +107,7 @@ try {
         }
         $created = New-Partition -DiskNumber $request.DiskNumber -Offset $newOffset -Size ($newSize * 1MB) -DriveLetter $request.Letter -ErrorAction Stop
         if ($created.DiskNumber -ne $request.DiskNumber -or $created.Offset -ne $newOffset -or $created.Size -ne $newSize * 1MB) {
-            throw 'New partition does not match the verified region; stopping before formatting.'
+            throw 'New partition does not match the estimated region; stopping before formatting.'
         }
         $null = $created | Format-Volume -FileSystem $request.FileSystem -NewFileSystemLabel 'CHECKED' -Confirm:$false -ErrorAction Stop
         $resultPartition = Get-Partition -DriveLetter $request.Letter -ErrorAction Stop
